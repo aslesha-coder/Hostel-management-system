@@ -118,13 +118,13 @@ $username = isset($_SESSION['username']) ? $_SESSION['username'] : "Student";
         <div class="brand">
             <div class="logo">H</div>
             <div>
-                Hostel
+                Wow Residency 
                 <small>Student Panel</small>
             </div>
         </div>
 
         <div class="nav-links">
-            <a href="dashboard.php">Home</a>
+            <a href="../index.php">Home</a>
             <a href="rooms.php">Rooms</a>
             <a href="menu.php">Menu</a>
             <a href="announcements.php">Announcements</a>

@@ -9,7 +9,7 @@ if (isset($_POST['login'])) {
     $result = mysqli_query($conn, "SELECT * FROM admin_login WHERE username='$username'");
     $row = mysqli_fetch_assoc($result);
 
-    if ($row && $password == $row['password']) {
+    if ($row && $password == $row['password']) { // Note: consider hashing like student login
         $_SESSION['admin_id'] = $row['admin_id'];
         $_SESSION['admin_username'] = $row['username'];
         header("Location: ../admin/dashboard.php");
@@ -30,7 +30,7 @@ if (isset($_POST['login'])) {
 <style>
 body {
     font-family: Arial, sans-serif;
-    background: #f0f2f5;
+    background: linear-gradient(135deg, #2563eb, #dc2626);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -38,61 +38,91 @@ body {
     margin: 0;
 }
 
+/* Card Styling */
 .card {
-    background: #fff;
+    background: linear-gradient(145deg, #2563eb, #ef4444);
+    border-radius: 20px;
     padding: 40px 30px;
-    border-radius: 18px;
-    box-shadow: 0 10px 22px rgba(0,0,0,.06);
-    width: 300px;
-    max-width: 400px;
-}
-
-h2 {
+    box-shadow: 0 25px 50px rgba(0,0,0,0.2);
+    width: 350px;
     text-align: center;
-    color: #333;
-    margin-bottom: 25px;
+    border-top: 5px solid #fff;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 35px 65px rgba(0,0,0,0.25);
+}
+
+/* Heading */
+h2 {
+    color: #fff;
+    margin-bottom: 25px;
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: 1px;
+}
+
+/* Input Fields */
 input[type="text"],
 input[type="password"] {
-    width: 90%;
-    padding: 12px 15px;
-    margin-bottom: 18px;
+    width: 100%;
+    padding: 14px 18px;
+    margin: 10px 0 20px 0;
     border: 1px solid #ccc;
-    border-radius: 5px;
+    border-radius: 12px;
+    box-sizing: border-box;
     font-size: 16px;
+    transition: border 0.3s, box-shadow 0.3s;
 }
 
+input:focus {
+    border: 2px solid #fff;
+    box-shadow: 0 6px 12px rgba(255,255,255,0.3);
+    outline: none;
+    background: rgba(255,255,255,0.05);
+}
+
+/* Button */
 button {
     width: 100%;
-    background-color: #2563eb;
-    color: white;
-    padding: 14px;
+    background-color: #fff;
+    color: #2563eb;
+    padding: 14px 20px;
+    margin-top: 10px;
     border: none;
-    border-radius: 5px;
+    border-radius: 12px;
     font-size: 16px;
     cursor: pointer;
-    transition: background 0.3s ease;
+    font-weight: bold;
+    transition: background 0.3s, transform 0.2s, box-shadow 0.3s;
+    box-shadow: 0 5px 15px rgba(37,99,235,0.3);
 }
 
 button:hover {
-    background-color: #1d4ed8;
+    background-color: #f0f0f0;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(37,99,235,0.4);
 }
 
+/* Paragraph / Links */
 p {
     text-align: center;
     margin-top: 20px;
-    color: #555;
+    color: #fff;
+    font-size: 14px;
 }
 
 p a {
-    color: #2563eb;
-    text-decoration: none;
+    color: #fff;
+    text-decoration: underline;
     font-weight: bold;
+    transition: color 0.3s;
 }
 
 p a:hover {
-    text-decoration: underline;
+    color: #ffd700;
 }
 </style>
 </head>
@@ -111,3 +141,4 @@ p a:hover {
 
 </body>
 </html>
+

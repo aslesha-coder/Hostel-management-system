@@ -1,7 +1,7 @@
 <?php
 // student/room_details.php
 
-include("../style/header.php");
+
 
 $type = isset($_GET['type']) ? $_GET['type'] : "";
 $type = strtolower(trim($type));
@@ -85,8 +85,14 @@ $roomImages = $images[$type];
 <head>
   <title><?= htmlspecialchars($rt['name']) ?> Details</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
-    body{font-family:system-ui,Arial; background:#f6f7fb; margin:0;}
+    body{
+  font-family:'Inter', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  background:#f6f7fb;
+  margin:0;
+}
+
     .wrap{max-width:980px; margin:32px auto; padding:0 16px;}
     .back{display:inline-block; margin-bottom:14px; text-decoration:none; font-weight:900; color:#2563eb;}
     .hero{background:linear-gradient(135deg,#0f172a,#1f2937); color:#fff; border-radius:20px; padding:22px;
@@ -143,22 +149,22 @@ $roomImages = $images[$type];
     </div>
 
     <div class="grid">
-      <div class="card">
-        <h3>Facilities Included</h3>
-        <ul>
-          <?php foreach($rt['facilities'] as $f) { ?>
-            <li><?= htmlspecialchars($f) ?></li>
-          <?php } ?>
-        </ul>
+<div class="card">
+  <h3>Facilities Included</h3>
+  <ul>
+    <?php foreach($rt['facilities'] as $f) { ?>
+      <li><?= htmlspecialchars($f) ?></li>
+    <?php } ?>
+  </ul>
 
-        <div class="cta">
-          <!-- Connect this to your apply form if you have it -->
-          <a class="btn primary" href="apply_room.php?type=<?= urlencode($type) ?>">Apply for this Room</a>
-          <a class="btn outline" href="rooms.php">Browse Other Types</a>
-        </div>
+  <div class="cta">
+    <!-- Removed "Apply for this Room" button -->
+    <a class="btn outline" href="rooms.php">Browse Other Types</a>
+  </div>
 
-        <div class="note">Note: Room allocation is confirmed only after admin approval.</div>
-      </div>
+  <div class="note">Note: Room allocation is confirmed only after admin approval.</div>
+</div>
+
 
       <div class="card">
     <h3>Room Photos</h3>

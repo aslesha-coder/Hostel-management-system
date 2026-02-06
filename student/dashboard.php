@@ -1,383 +1,305 @@
 <?php
 session_start();
+include("../db/config.php");
+
+// safety: show SQL errors during development
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
 if (!isset($_SESSION['student_id'])) {
     header("Location: ../auth/login.php");
     exit();
 }
 
-$username = isset($_SESSION['username']) ? $_SESSION['username'] : "Student";
+$student_id = (int)$_SESSION['student_id'];
+$username = $_SESSION['username'] ?? "Student";
+
+/* ---------------- FETCH NOTIFICATIONS ---------------- */
+
+// last 5 notifications
+$notifications = mysqli_query($conn, "
+    SELECT a.notification_id, a.message, a.link, r.id AS read_id
+    FROM student_notifications a
+    LEFT JOIN student_notification_reads r
+        ON a.notification_id = r.announcement_id
+        AND r.student_id = $student_id
+    WHERE (a.student_id IS NULL OR a.student_id = $student_id)
+    ORDER BY a.notification_id DESC
+    LIMIT 5
+");
+
+// unread count
+$unread_result = mysqli_query($conn, "
+    SELECT COUNT(*) AS total
+    FROM student_notifications a
+    LEFT JOIN student_notification_reads r
+        ON a.notification_id = r.announcement_id
+        AND r.student_id = $student_id
+    WHERE (a.student_id IS NULL OR a.student_id = $student_id)
+      AND r.id IS NULL
+");
+
+$unread_count = mysqli_fetch_assoc($unread_result)['total'];
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Student Dashboard</title>
-  <style>
-    :root{
-      --bg:#f6f7fb;
-      --card:#ffffff;
-      --text:#0f172a;
-      --muted:#64748b;
-      --primary:#2563eb;
-      --primary2:#1d4ed8;
-      --border:#e8ecf6;
-      --shadow: 0 14px 30px rgba(0,0,0,.08);
-      --radius:18px;
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student Dashboard</title>
 
-    *{box-sizing:border-box}
-    body{
-      margin:0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      background:var(--bg);
-      color:var(--text);
-    }
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
 
-    /* Top Nav */
-    .nav{
-      position:sticky;
-      top:0;
-      z-index:10;
-      background:rgba(255,255,255,.85);
-      backdrop-filter: blur(10px);
-      border-bottom:1px solid var(--border);
-    }
-    .nav-inner{
-      max-width:1100px;
-      margin:0 auto;
-      padding:14px 16px;
-      display:flex;
-      align-items:center;
-      justify-content:space-between;
-      gap:12px;
-    }
-    .brand{
-      display:flex;
-      align-items:center;
-      gap:10px;
-      font-weight:950;
-      letter-spacing:.2px;
-    }
-    .logo{
-      width:34px;
-      height:34px;
-      border-radius:12px;
-      background:linear-gradient(135deg, #111827, #334155);
-      display:grid;
-      place-items:center;
-      color:#fff;
-      font-size:14px;
-      box-shadow: 0 8px 16px rgba(0,0,0,.12);
-    }
-    .brand small{
-      display:block;
-      font-weight:800;
-      color:var(--muted);
-      font-size:12px;
-      margin-top:2px;
-    }
-    .nav-links{
-      display:flex;
-      align-items:center;
-      gap:10px;
-      flex-wrap:wrap;
-      justify-content:flex-end;
-    }
-    .nav-links a{
-      text-decoration:none;
-      font-weight:900;
-      font-size:13px;
-      color:var(--text);
-      padding:9px 12px;
-      border-radius:999px;
-      border:1px solid transparent;
-      transition:.2s;
-    }
-    .nav-links a:hover{
-      background:#fff;
-      border-color:var(--border);
-      box-shadow: 0 8px 14px rgba(0,0,0,.06);
-    }
-    .nav-links a.primary{
-      background:var(--primary);
-      color:#fff;
-      border-color:transparent;
-    }
-    .nav-links a.primary:hover{ background:var(--primary2); }
+<style>
+body{background:#f4f6fb;font-family:system-ui;color:#0f172a;margin:0}
 
-    /* Main */
-    .wrap{
-      max-width:1100px;
-      margin:22px auto 28px;
-      padding:0 16px;
-    }
-    .welcome{
-      margin:8px 0 18px;
-      display:flex;
-      align-items:flex-end;
-      justify-content:space-between;
-      gap:10px;
-      flex-wrap:wrap;
-    }
-    .welcome h2{
-      margin:0;
-      font-size:18px;
-      font-weight:950;
-    }
-    .welcome p{
-      margin:6px 0 0;
-      color:var(--muted);
-      font-weight:650;
-      font-size:13px;
-    }
+/* Sidebar */
+.sidebar{height:100vh;width:220px;position:fixed;top:0;left:0;background:#fff;
+border-right:1px solid #e8ecf6;box-shadow:2px 0 14px rgba(0,0,0,.03);
+display:flex;flex-direction:column;padding:20px}
+.sidebar h4{font-weight:700;margin-bottom:30px}
+.sidebar a{display:block;text-decoration:none;color:#0f172a;font-weight:500;
+padding:10px 14px;border-radius:12px;margin-bottom:8px}
+.sidebar a:hover{background:#eef2ff;color:#2563eb}
+.sidebar .logout-btn{margin-top:auto;color:#ef4444;font-weight:600}
+.sidebar i{margin-right:8px}
 
-    .hero{
-      display:grid;
-      grid-template-columns: 1.1fr .9fr;
-      gap:16px;
-      align-items:stretch;
-    }
-    .card{
-      background:var(--card);
-      border:1px solid var(--border);
-      border-radius:var(--radius);
-      box-shadow:var(--shadow);
-    }
+/* Content */
+.content{margin-left:240px;padding:30px}
 
-    /* Left hero card */
-    .hero-left{
-      padding:20px;
-    }
-    .hero-title{
-      margin:0;
-      font-size:22px;
-      font-weight:980;
-      line-height:1.25;
-    }
-    .hero-sub{
-      margin:10px 0 0;
-      color:var(--muted);
-      font-weight:650;
-      line-height:1.6;
-      font-size:14px;
-      max-width:52ch;
-    }
-    .btn-row{
-      display:flex;
-      gap:12px;
-      flex-wrap:wrap;
-      margin-top:16px;
-    }
-    .btn{
-      display:inline-block;
-      text-decoration:none;
-      font-weight:950;
-      font-size:14px;
-      padding:12px 14px;
-      border-radius:14px;
-      border:2px solid transparent;
-      transition:.2s;
-    }
-    .btn.primary{
-      background:var(--primary);
-      color:#fff;
-    }
-    .btn.primary:hover{ background:var(--primary2); }
-    .btn.outline{
-      background:#fff;
-      color:var(--primary);
-      border-color:var(--primary);
-    }
-    .btn.outline:hover{
-      background:#eff6ff;
-    }
+/* Top bar */
+.topbar{display:flex;justify-content:flex-end;margin-bottom:20px}
 
-    /* Right image card */
-    .hero-right{
-      padding:14px;
-      display:flex;
-      flex-direction:column;
-      gap:10px;
-    }
-    .photo-box{
-  border-radius:16px;
-  border:1px dashed #cbd5e1;
-  background:linear-gradient(180deg, #f8fafc, #ffffff);
-  background-image: url("../style/build.jpeg");
-  background-position: center 20%;
-  background-repeat: no-repeat;
-  background-size: cover;   /* 🔥 CHANGE THIS */
-  height:260px;
+/* Bell */
+.bell{position:relative;font-size:1.5rem;color:#2563eb;cursor:pointer}
+.bell .badge{position:absolute;top:-5px;right:-10px;background:#ef4444;
+font-size:.65rem;border-radius:50%}
+
+/* Dropdown */
+.dropdown-menu{max-width:320px;border-radius:14px;padding:0}
+.notification-item{padding:10px 14px;border-bottom:1px solid #f1f1f1}
+.notification-item:last-child{border-bottom:none}
+.notification-item.unread{font-weight:600;background:#f8fafc}
+
+/* Cards */
+.page-card{background:#fff;border-radius:18px;padding:26px;
+box-shadow:0 10px 24px rgba(0,0,0,.06);margin-bottom:30px}
+
+.dashboard-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:30px}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 30px;
 }
-    
 
-    /* Quick cards row (optional small links) */
-    .quick{
-      margin-top:16px;
-      display:grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap:12px;
-    }
-    .quick a{
-      display:block;
-      padding:14px;
-      border-radius:16px;
-      border:1px solid var(--border);
-      background:#fff;
-      text-decoration:none;
-      box-shadow: 0 10px 20px rgba(0,0,0,.05);
-      transition:.2s;
-      color:var(--text);
-    }
-    .quick a:hover{ transform:translateY(-2px); box-shadow: 0 14px 26px rgba(0,0,0,.07); }
-    .quick .t{font-weight:950; margin:0 0 4px;}
-    .quick .d{color:var(--muted); font-weight:650; font-size:13px; margin:0;}
+/* Dashboard Card Style */
+.dashboard-card {
+    background: #fff;
+    border-radius: 18px;
+    padding: 26px;
+    box-shadow: 0 12px 26px rgba(0,0,0,.08);
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    transition: .25s ease;
+    text-decoration: none;
+    color: #0f172a;
+    position: relative;
+    overflow: hidden;
+    min-height: 160px;
+}
 
-    /* Footer/contact */
-    .footer{
-      margin-top:18px;
-      padding:16px;
-      border-radius:18px;
-      border:1px solid var(--border);
-      background:#fff;
-      box-shadow: 0 10px 22px rgba(0,0,0,.05);
-      display:grid;
-      grid-template-columns: 1fr 1fr;
-      gap:12px;
-    }
-    .footer h3{
-      margin:0 0 8px;
-      font-size:14px;
-      font-weight:950;
-    }
-    .footer .line{
-      margin:6px 0;
-      color:var(--muted);
-      font-weight:650;
-      font-size:13px;
-    }
-    .social{
-      display:flex;
-      gap:10px;
-      flex-wrap:wrap;
-      margin-top:8px;
-    }
-    .social a{
-      text-decoration:none;
-      font-weight:900;
-      font-size:12px;
-      padding:9px 12px;
-      border-radius:999px;
-      border:1px solid var(--border);
-      color:var(--text);
-      background:#f8fafc;
-    }
+.dashboard-card i {
+    font-size: 34px;
+    flex-shrink: 0;
+}
 
-    @media (max-width: 900px){
-      .hero{ grid-template-columns:1fr; }
-      .photo-box{ height:220px; }
-      .footer{ grid-template-columns:1fr; }
-    }
-  </style>
+.dashboard-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 16px 32px rgba(0,0,0,.10);
+}
+
+/* Accent circle */
+.dashboard-card::after {
+    content: "";
+    position: absolute;
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    opacity: .15;
+    top: -25px;
+    right: -25px;
+}
+
+/* Individual colors */
+.card-rooms::after { background: #2563eb; }
+.card-menu::after { background: #10b981; }
+.card-announcements::after { background: #f59e0b; }
+.card-application::after { background: #8b5cf6; }
+.card-complaints::after { background: #ef4444; }
+.card-book::after { background: #3b82f6; }
+
+</style>
 </head>
+
 <body>
 
-<!-- NAVBAR -->
-<div class="nav">
-  <div class="nav-inner">
-    <div class="brand">
-      <div class="logo">H</div>
-      <div>
-        Hostel
-        <small>Student Dashboard</small>
-      </div>
-    </div>
-
-    <div class="nav-links">
-      <a href="dashboard.php">Home</a>
-      <a href="menu.php">Menu</a>
-      <a href="room_types.php">Room</a>
-      <a href="announcements.php">Notice</a>
-      <a href="complaints.php">Contact</a>
-      <a class="primary" href="../auth/logout.php">Logout</a>
-    </div>
-  </div>
+<!-- SIDEBAR -->
+<div class="sidebar">
+    <h4>🏠 Wow Residency</h4>
+    <a href="../index.php"><i class="bi bi-house-door-fill"></i> Home</a>
+    <a href="menu.php"><i class="bi bi-journal-bookmark-fill"></i> Menu</a>
+    <a href="rooms.php"><i class="bi bi-door-open-fill"></i> Rooms</a>
+    <a href="announcements.php"><i class="bi bi-megaphone-fill"></i> Announcements</a>
+    <a href="complaints.php"><i class="bi bi-chat-left-text-fill"></i> Complaints</a>
+    <a href="application_status.php"><i class="bi bi-file-earmark-check-fill"></i> Applications</a>
+    <a href="apply.php"><i class="bi bi-pencil-square"></i> Book Room</a>
+    <a href="../auth/logout.php" class="logout-btn"><i class="bi bi-box-arrow-right"></i> Logout</a>
 </div>
 
-<div class="wrap">
-  <div class="welcome">
-    <div>
-      <h2>Welcome, <?= htmlspecialchars($username) ?> 👋</h2>
-      <p>A safe, comfortable & happy place to live and study.</p>
-    </div>
-    <div style="color:#64748b;font-weight:800;font-size:13px;">
-      Tip: Check your application status anytime.
-      <a href="application_status.php" style="margin-left:6px;color:#2563eb;font-weight:950;text-decoration:none;">View Status</a>
-    </div>
-  </div>
+<!-- MAIN -->
+<div class="content">
 
-  <!-- HERO -->
-  <div class="hero">
-    <div class="card hero-left">
-      <h1 class="hero-title">A safe, comfortable & happy place to live.</h1>
-      <p class="hero-sub">
-        Choose your room type, check weekly menu, submit complaints, and stay updated with hostel announcements.
-      </p>
+    <!-- TOPBAR -->
+    <div class="topbar">
+        <div class="dropdown">
+            <i class="bi bi-bell bell" data-bs-toggle="dropdown">
+                <?php if($unread_count>0): ?>
+                    <span class="badge"><?= $unread_count ?></span>
+                <?php endif; ?>
+            </i>
 
-      <div class="btn-row">
-        <a class="btn primary" href="apply.php">Book a room</a>
-        <a class="btn outline" href="complaints.php">Complain / Review</a>
-      </div>
+            <ul class="dropdown-menu dropdown-menu-end shadow">
+                <?php if(mysqli_num_rows($notifications)==0): ?>
+                    <li class="text-center text-muted p-3">No notifications</li>
+                <?php else: ?>
+                    <?php while($note=mysqli_fetch_assoc($notifications)): ?>
+                        <li class="notification-item <?= $note['read_id'] ? '' : 'unread' ?>"
+                            data-id="<?= $note['notification_id'] ?>">
+                            <?php
+$link = trim($note['link'] ?? '');
+$message = strtolower($note['message'] ?? '');
+
+/* Decide destination */
+if (
+    $link === 'menu.php' ||
+    strpos($message, 'menu') !== false
+) {
+    $finalLink = 'menu.php';
+
+} elseif (
+    $link === 'announcements.php' ||
+    strpos($message, 'announcement') !== false
+) {
+    $finalLink = 'announcements.php';
+
+} else {
+    $finalLink = 'announcements.php';
+}
+?>
+
+                            
+
+
+<a href="<?= $finalLink ?>" class="text-decoration-none text-dark">
+
+                            
+
+
+                                <?= htmlspecialchars($note['message']) ?>
+                            </a>
+                        </li>
+                    <?php endwhile; ?>
+                <?php endif; ?>
+            </ul>
+        </div>
     </div>
 
-    <div class="card hero-right">
-      <div class="photo-box">Photo</div>
-      
+    <!-- WELCOME -->
+    <div class="page-card">
+        <h3>Welcome, <?= htmlspecialchars($username) ?> 👋</h3>
+        <p class="text-muted mb-0">A safe, comfortable & happy place to live and study.</p>
     </div>
-  </div>
 
-  <!-- QUICK LINKS (optional but matches your sketch nicely) -->
-  <div class="quick">
-    <a href="rooms.php">
-      <p class="t">Browse Rooms</p>
-      <p class="d">See 3 room types, prices & facilities.</p>
+    <!-- DASHBOARD -->
+<div class="dashboard-grid">
+
+    <a href="rooms.php" class="dashboard-card card-rooms">
+        <i class="bi bi-door-open-fill"></i>
+        <div>
+            <h5 class="mb-1">Browse Rooms</h5>
+            <small class="text-muted">Check available rooms & facilities</small>
+        </div>
     </a>
-    <a href="menu.php">
-      <p class="t">Weekly Menu</p>
-      <p class="d">Breakfast, lunch & dinner schedule.</p>
-    </a>
-    <a href="announcements.php">
-      <p class="t">Announcements</p>
-      <p class="d">Latest hostel notices and updates.</p>
-    </a>
-    <a href="application_status.php">
-      <p class="t">Application Status</p>
-      <p class="d">Pending / Approved / Rejected status.</p>
-    </a>
-  </div>
 
-  <!-- CONTACT / FOOTER -->
-  <div class="footer">
-    <div>
-      <h3>Address</h3>
-      <div class="line">Wow Hostel, Baneshwor, Thapatali, Sadobato</div>
-      <div class="line">Nepal</div>
-    </div>
+    <a href="menu.php" class="dashboard-card card-menu">
+        <i class="bi bi-journal-bookmark-fill"></i>
+        <div>
+            <h5 class="mb-1">Weekly Menu</h5>
+            <small class="text-muted">Breakfast, lunch & dinner</small>
+        </div>
+    </a>
 
-    <div>
-      <h3>Contact</h3>
-      <div class="line"><strong>Hostel Phone:</strong> +977-9800000000</div>
-      <div class="line"><strong>Contact Person:</strong> Nishchaya KC </div>
+    <a href="announcements.php" class="dashboard-card card-announcements">
+        <i class="bi bi-megaphone-fill"></i>
+        <div>
+            <h5 class="mb-1">Announcements</h5>
+            <small class="text-muted">Latest hostel notices</small>
+        </div>
+    </a>
 
-      <div class="social">
-        <a href="#" onclick="return false;">Facebook</a>
-        <a href="#" onclick="return false;">Instagram</a>
-        <a href="#" onclick="return false;">YouTube</a>
-      </div>
-    </div>
-  </div>
+    <a href="application_status.php" class="dashboard-card card-application">
+        <i class="bi bi-file-earmark-check-fill"></i>
+        <div>
+            <h5 class="mb-1">Application Status</h5>
+            <small class="text-muted">Pending / Approved / Rejected</small>
+        </div>
+    </a>
+
+    <a href="complaints.php" class="dashboard-card card-complaints">
+        <i class="bi bi-chat-left-text-fill"></i>
+        <div>
+            <h5 class="mb-1">Complaints</h5>
+            <small class="text-muted">Submit or review complaints</small>
+        </div>
+    </a>
+
+    <a href="apply.php" class="dashboard-card card-book">
+        <i class="bi bi-pencil-square"></i>
+        <div>
+            <h5 class="mb-1">Book Room</h5>
+            <small class="text-muted">Apply for your preferred room</small>
+        </div>
+    </a>
+
 </div>
+
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+$(document).on('click','.notification-item a',function(e){
+    e.preventDefault();
+    let li=$(this).closest('.notification-item');
+    let id=li.data('id');
+    let link=$(this).attr('href');
+
+    $.post('mark_read_ajax.php',{id:id},function(){
+        li.remove();
+        let badge=$('.bell .badge');
+        if(badge.length){
+            let c=parseInt(badge.text())-1;
+            c>0?badge.text(c):badge.remove();
+        }
+        window.location.href=link;
+    });
+});
+</script>
 
 </body>
 </html>
